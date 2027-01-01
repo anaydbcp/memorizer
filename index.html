@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memorizer</title>
+<meta name="claude:search" content="A simple tool for learning a speech, poem or script by heart. Paste a passage, then read it, fade words out, drill by typing the first letter of each word, type the whole passage from memory with every mistake highlighted, then choose to correct the missed lines, typing each until it is right several times in a row, or try again. The text can sit in a split-screen reference beside you. Quiet, classic typography: one serif typeface in a single centred column with hairline rules. Typos, capitals, punctuation, hyphens and dashes are filled in as each word is finished, and a Chords toggle shows a steno keyboard diagram of the next word's outline from Plover's default dictionary. Also known as a speech memorizer, line learner or first-letter memorization trainer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#131211);--ink:light-dark(#1c1b1a,#ecebe7);--mute:light-dark(#8b8680,#8f8a84);
+--line:light-dark(#e7e4e0,#2a2826);--soft:light-dark(#f7f6f4,#1b1a19);
+--bad:light-dark(#a3222c,#f08a8a);--slip:light-dark(#a8621c,#e0a55e);--hl:light-dark(#fbe7a1,#5a4a17);--hlink:var(--ink)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:400 17px/1.55 Newsreader,Georgia,serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+.in{max-width:720px;margin:0 auto;padding:0 max(20px,env(safe-area-inset-left,0px))}
+main.wide{max-width:1200px}
+button,select,input,textarea{font:inherit;color:inherit}
+button,select{min-height:44px;padding:0 16px;border-radius:6px;cursor:pointer;border:1px solid var(--line);background:none}
+button:hover{border-color:var(--mute)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.pri,#ctl .pri,#stage .pri{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+header{border-bottom:1px solid var(--line)}
+header .in{display:flex;align-items:center;gap:4px;min-height:72px}
+header b{font-weight:500;font-size:26px;letter-spacing:-.01em;margin-right:auto}
+header select{border:0;max-width:min(240px,42vw);color:var(--mute);padding:0 8px}
+header button{border:0;color:var(--mute);padding:0 10px}
+header button:hover,header select:hover{color:var(--ink)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:28px 0 4px}
+nav{display:flex;gap:22px;margin-right:auto}
+nav button{border:0;padding:0;border-radius:0;color:var(--mute);border-bottom:1px solid transparent}
+nav button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}
+#ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;min-height:56px;color:var(--mute)}
+#ctl select{color:var(--ink)}
+input[type=range]{width:min(220px,55vw);accent-color:var(--ink);height:44px;margin:0}
+#drill-in{min-height:44px;border:1px solid var(--line);border-radius:6px;padding:0 12px;background:var(--bg);width:min(220px,100%)}
+@media(hover:hover) and (pointer:fine){#drill-in{display:none}}
+.n{font-variant-numeric:tabular-nums}
+#stage{padding:16px 0 72px}
+.txt{font-size:clamp(20px,2.4vw,22px);line-height:1.8}
+.gap{display:block;height:.8em}
+.h{border-bottom:1px solid var(--mute);cursor:pointer}
+.h .r{color:transparent}
+.h.pk{background:var(--hl)}.h.pk .r{color:var(--ink)}
+.cur{background:var(--hl);border-bottom-color:var(--ink);display:inline-block}
+.slip{color:var(--slip)}
+.err,.miss{color:var(--bad);text-decoration:underline 1px;text-underline-offset:4px}
+.ex{color:var(--mute)}
+.shake{animation:sh .25s}
+@keyframes sh{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+@media(prefers-reduced-motion:reduce){.shake{animation:none;outline:1px solid var(--bad)}}
+textarea,.ed input{width:100%;border:1px solid var(--line);border-radius:6px;padding:14px 16px;background:var(--bg);font-size:19px}
+textarea{min-height:320px;line-height:1.7;resize:vertical}
+textarea:focus,.ed input:focus{outline:0;border-color:var(--mute)}
+.score{font-size:34px;font-weight:500;color:var(--ink);margin-right:10px}
+.ed{display:grid;gap:14px;padding:40px 0 72px}
+.ed h1{font-weight:500;font-size:clamp(32px,5vw,42px);line-height:1.1;letter-spacing:-.01em;margin:0}
+.ed p{margin:0 0 6px;color:var(--mute)}
+.ed .acts{display:flex;gap:8px;justify-content:flex-end}
+.ed .del{margin-right:auto;color:var(--bad);border-color:transparent}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:start}
+.ref{overflow:auto;padding:4px 24px 4px 0;border-right:1px solid var(--line)}
+@media(min-width:761px){main.wide #stage{padding-bottom:24px}.split{height:var(--sh,70vh);align-items:stretch}.split>div{height:100%;overflow:auto}#recall-in{height:100%;min-height:0;resize:none}}
+.ref .txt{font-size:18px;line-height:1.75;color:var(--mute)}
+.ref .now{color:var(--ink)}
+.ref .at{color:var(--ink);background:var(--hl);border-radius:3px;box-shadow:0 0 0 2px var(--hl)}
+@media(max-width:760px){.split{grid-template-columns:minmax(0,1fr);gap:20px}.ref{position:static;max-height:36vh;border-right:0;border-bottom:1px solid var(--line);padding:0 0 16px}}
+.offer{margin-top:40px;padding-top:24px;border-top:1px solid var(--line);display:grid;gap:16px}
+.offer h2{font-weight:500;font-size:26px;line-height:1.2;margin:0}.offer p{margin:0;color:var(--mute);max-width:56ch}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.seg{gap:0}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:6px 0 0 6px;margin:0}.seg button:last-child{border-radius:0 6px 6px 0}
+.seg button[aria-pressed=true],#ref[aria-pressed=true]{background:var(--soft);border-color:var(--ink);color:var(--ink);position:relative}
+.cue{color:var(--mute);font-style:italic;font-size:19px;margin:0 0 12px}
+#lp-in{min-height:120px}
+.fb{margin:0 0 16px;padding:12px 16px;border-left:2px solid var(--line);color:var(--mute)}
+.fb b{font-weight:500;color:var(--bad)}
+.fb .txt{font-size:19px;margin-top:4px;color:var(--ink)}
+#chords[aria-pressed=true]{background:var(--soft);border-color:var(--ink);color:var(--ink)}
+.hw{display:grid;gap:12px}
+.hint{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;min-height:118px}
+.hint .wait{color:var(--mute);font-size:15px}
+.sds{display:flex;flex-wrap:wrap;gap:14px}
+.sd{margin:0;display:grid;gap:4px;justify-items:center}
+.kb{--k:light-dark(#d9d2ea,#3a3446);--kb:light-dark(#b9add6,#564c69);--on:light-dark(#4b2a8f,#9a78e8);--ont:light-dark(#fff,#16121d);
+  display:grid;grid-template-columns:repeat(4,26px) 22px repeat(5,26px) 0;grid-template-rows:14px 30px 30px 30px;gap:4px;font:600 15px/1 ui-sans-serif,system-ui,sans-serif}
+.kb i{font-style:normal;display:grid;place-items:center;background:var(--k);border:1.5px solid var(--kb);border-radius:6px;color:light-dark(#3d3550,#cfc6e4)}
+.kb i:first-child{font-size:11px;border-radius:5px}
+.kb i.on{background:var(--on);border-color:var(--on);color:var(--ont)}
+@media(min-width:761px){main.wide .hw{height:100%;grid-template-rows:auto minmax(0,1fr)}}
+.dots{display:inline-flex;gap:6px;vertical-align:middle}.dots i{width:9px;height:9px;border-radius:50%;border:1px solid var(--ink)}.dots i.on{background:var(--ink)}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <b>Memorizer</b>
+  <select id="pick" aria-label="Passage"></select>
+  <button id="edit" type="button">Edit</button>
+  <button id="new" type="button">New</button>
+</div></header>
+
+<main class="in" id="main"></main>
+
+<script>
+{
+const K = 'memorizer.v1';
+const OLD_SAMPLES = ['gettysburg', 'woods'];
+const MODES = [['read', 'Read'], ['fade', 'Fade'], ['drill', 'Drill'], ['recall', 'Recall']];
+const NEEDS = [[2, 'Light'], [3, 'Solid'], [5, 'Thorough']];
+const ENDS = /[.!?;:]["'”’)]*$/;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const fold = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const norm = s => fold(s).replace(/[^\p{L}\p{N}]/gu, '');
+const parts = t => { const m = t.match(/^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}]*)$/su); return [m[1], m[2], m[3]]; };
+const freshDrill = () => ({pos: 0, miss: 0, marks: {}, start: null, end: null, done: false});
+
+let S, P = {w: [], units: []}, delArmed = false;
+
+function load() { try { return JSON.parse(localStorage.getItem(K)); } catch (e) { return null; } }
+function save() { try { localStorage.setItem(K, JSON.stringify({passages: S.passages, cur: S.cur, chords: S.chords})); } catch (e) {} }
+
+function init() {
+  const st = load();
+  const passages = (st?.passages || []).filter(p => !OLD_SAMPLES.includes(p.id));
+  return {passages, cur: st?.cur, chords: !!st?.chords, mode: 'read', level: 40, seed: 1, sel: [], need: 3, ref: false, lp: null,
+    drill: freshDrill(), recall: {text: '', res: false}, ed: passages.length ? null : {id: null, title: '', text: ''}};
+}
+
+const cur = () => S.passages.find(p => p.id === S.cur) || S.passages[0];
+
+function parse(text) {
+  const w = []; let br = 0;
+  for (const m of text.matchAll(/\S+|\n/g)) {
+    if (m[0] === '\n') { br++; continue; }
+    if (w.length) w[w.length - 1].br = Math.min(br, 2);
+    br = 0;
+    w.push({t: m[0], br: 0, body: parts(m[0])[1]});
+  }
+  const paras = w.filter(x => x.br === 2).length, lines = w.filter(x => x.br >= 1).length;
+  const end = paras ? x => x.br === 2 : lines ? x => x.br >= 1 : x => ENDS.test(x.t);
+  const units = []; let u = [];
+  w.forEach((x, i) => { u.push(i); if (end(x)) { units.push(u); u = []; } });
+  if (u.length) units.push(u);
+  // practice lines: real lines, with long ones split at sentence ends
+  const raw = []; let l = [];
+  w.forEach((x, i) => { l.push(i); if (x.br >= 1 || i === w.length - 1) { raw.push(l); l = []; } });
+  const ln = [];
+  for (const r of raw) {
+    if (r.length <= 25) { ln.push(r); continue; }
+    let s = [];
+    r.forEach((i, k) => { s.push(i); if ((ENDS.test(w[i].t) && s.length >= 4) || k === r.length - 1) { ln.push(s); s = []; } });
+  }
+  const linesOut = ln.filter(x => x.some(i => w[i].body)), lineOf = [];
+  linesOut.forEach((x, k) => x.forEach(i => { lineOf[i] = k; }));
+  return {w, units, lines: linesOut, lineOf};
+}
+
+function reparse() { const p = cur(); P = p ? parse(p.text) : {w: [], units: [], lines: [], lineOf: []}; }
+const activeLines = () => { const A = new Set(active()); return P.lines.map((_, k) => k).filter(k => A.has(P.lines[k][0])); };
+const lineText = k => P.lines[k].map(i => P.w[i].t).join(' ');
+const active = () => S.sel.length ? S.sel.flatMap(u => P.units[u] || []) : P.w.map((_, i) => i);
+const targets = () => active().filter(i => P.w[i].body);
+
+function rank(i) {
+  let h = Math.imul(i + 1, 2654435761) ^ Math.imul(S.seed, 40503);
+  h = Math.imul(h ^ (h >>> 16), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+
+function sep(list, k) {
+  const i = list[k], nx = list[k + 1];
+  if (nx == null) return '';
+  if (nx !== i + 1) return '<i class="gap"></i>';
+  const b = P.w[i].br;
+  return b === 2 ? '<i class="gap"></i>' : b === 1 ? '<br>' : ' ';
+}
+
+function hidden(i, first, cls) {
+  const [a, b, c] = parts(P.w[i].t), ch = [...b];
+  const f = first ? esc(ch[0]) : '', r = esc(first ? ch.slice(1).join('') : b);
+  return `${esc(a)}<span class="h ${cls || ''}" data-i="${i}">${f}<span class="r">${r}</span></span>${esc(c)}`;
+}
+const shown = (i, cls) => cls ? `<span class="${cls}" data-i="${i}">${esc(P.w[i].t)}</span>` : esc(P.w[i].t);
+
+/* ---------- rendering ---------- */
+function renderHeader() {
+  const has = S.passages.length > 0;
+  $('pick').hidden = !has; $('edit').hidden = !has || !!S.ed; $('new').hidden = !has || !!S.ed;
+  $('pick').innerHTML = S.passages.map(p => `<option value="${esc(p.id)}"${p.id === S.cur ? ' selected' : ''}>${esc(p.title || 'Untitled')}</option>`).join('');
+}
+
+function renderAll() {
+  reparse(); renderHeader();
+  if (S.ed) { renderEd(); return; }
+  $('main').innerHTML = `<div class="bar"><nav role="tablist" aria-label="Mode" id="tabs"></nav></div><div id="ctl"></div><div id="stage" aria-live="polite"></div>`;
+  renderTabs(); renderCtl(); renderStage();
+}
+
+function renderTabs() {
+  $('tabs').innerHTML = MODES.map(([k, l]) => `<button type="button" role="tab" id="tab-${k}" data-m="${k}" aria-selected="${S.mode === k}">${l}</button>`).join('');
+}
+
+function secSelect() {
+  if (P.units.length < 2) return '';
+  const lab = u => { const ws = P.units[u].slice(0, 4).map(i => P.w[i].t).join(' '); return ws.length > 30 ? ws.slice(0, 29) + '…' : ws + '…'; };
+  return `<select id="sec" aria-label="Section"><option value="">Whole text</option>${P.units.map((_, u) => `<option value="${u}"${S.sel[0] === u ? ' selected' : ''}>${esc(lab(u))}</option>`).join('')}</select>`;
+}
+
+function renderCtl() {
+  const c = $('ctl'), sec = secSelect();
+  if (S.mode === 'read') c.innerHTML = sec;
+  if (S.mode === 'fade') c.innerHTML = `${sec}<input type="range" id="lvl" aria-label="How much to hide" min="0" max="100" step="10" value="${S.level}"><span class="n" id="lvl-o">${S.level}% hidden</span>`;
+  if (S.mode === 'drill') c.innerHTML = `${sec}<input id="drill-in" aria-label="Type the first letter of each word" placeholder="Type here" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><span class="n" id="dstat"></span>`;
+  const ref = `<button type="button" id="ref" aria-pressed="${!!S.ref}">Show text</button>`;
+  if (S.mode !== 'recall') return;
+  const lp = S.lp;
+  if (lp && lp.done) c.innerHTML = '';
+  else if (lp) c.innerHTML = `<span class="n">Correcting line ${lp.k + 1} of ${lp.q.length}</span><span class="dots" aria-label="${lp.streak} of ${S.need} correct in a row">${Array.from({length: S.need}, (_, j) => `<i class="${j < lp.streak ? 'on' : ''}"></i>`).join('')}</span>${ref}${chordBtn()}<button type="button" id="lp-quit">Stop</button>`;
+  else if (S.recall.res) c.innerHTML = `<span id="rscore"></span>${S.recall.missed?.length ? '' : '<button type="button" id="again">Try again</button>'}`;
+  else c.innerHTML = `${sec}<button type="button" class="pri" id="check">Check</button>${ref}${chordBtn()}`;
+}
+
+// size the split view to the window so both sides scroll on their own and the page doesn't
+function fitSplit() {
+  const sp = document.querySelector('.split'); if (!sp) return;
+  sp.style.setProperty('--sh', Math.max(320, innerHeight - (sp.getBoundingClientRect().top + scrollY) - 24) + 'px');
+}
+addEventListener('resize', fitSplit);
+const splitOn = () => S.ref && S.mode === 'recall' && (S.lp ? !S.lp.done : !S.recall.res);
+function wrap(html) {
+  const on = splitOn();
+  $('main').classList.toggle('wide', !!on);
+  if (!on) return html;
+  requestAnimationFrame(fitSplit);
+  const L = active(), now = S.lp ? new Set(P.lines[S.lp.q[S.lp.k]]) : new Set();
+  return `<div class="split"><div class="ref"><div class="txt">${L.map((i, k) => shown(i, now.has(i) ? 'now' : 'w') + sep(L, k)).join('')}</div></div><div>${html}</div></div>`;
+}
+
+function needSeg() {
+  return `<div class="row seg" role="group" aria-label="How thoroughly">${NEEDS.map(([n, l]) => `<button type="button" id="need-${n}" data-need="${n}" aria-pressed="${S.need === n}">${l} · ${n} in a row</button>`).join('')}</div>`;
+}
+
+function drawLines() {
+  const st = $('stage'), lp = S.lp;
+  if (lp.done) {
+    st.innerHTML = `<div class="offer"><h2>All ${lp.q.length} line${lp.q.length === 1 ? '' : 's'} corrected</h2><p>Now see if it holds up: type the whole thing from memory again.</p><div class="row"><button type="button" class="pri" id="to-recall">Try again</button></div></div>`;
+    return;
+  }
+  const li = lp.q[lp.k], f = lp.last;
+  const cue = li > 0 && P.lines[li - 1] ? `<p class="cue">…${esc(lineText(li - 1))}</p>` : `<p class="cue">Start of the passage</p>`;
+  const fb = !f ? '' : f.ok
+    ? `<div class="fb">${f.learned ? 'Line learned. On to the next one.' : `Correct, ${lp.streak} of ${S.need} in a row.`}</div>`
+    : `<div class="fb"><b>Not quite. Counter reset.</b><div class="txt">${f.html}</div></div>`;
+  st.innerHTML = wrap(`${fb}${cue}${withHint(`<textarea id="lp-in" aria-label="Type the line" placeholder="Type line ${lp.k + 1} from memory, then press Enter" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>`)}<div class="row" style="margin-top:10px"><button type="button" class="pri" id="lp-check">Check</button></div>`);
+  queueHint();
+}
+
+function startLP(q) {
+  if (!q.length) return;
+  S.lp = {q, k: 0, streak: 0, last: null, done: false};
+  renderCtl(); renderStage(); $('lp-in')?.focus();
+}
+
+function checkLine() {
+  const lp = S.lp, inp = $('lp-in'); if (!lp || lp.done || !inp || !norm(inp.value)) return;
+  fixLast(inp);
+  const L = P.lines[lp.q[lp.k]], r = diffWords(L.filter(i => P.w[i].body), inp.value);
+  if (r.ok === r.n && !r.out.some(o => o.ex)) {
+    lp.streak++;
+    if (lp.streak >= S.need) { lp.k++; lp.streak = 0; lp.last = {ok: true, learned: true}; if (lp.k >= lp.q.length) lp.done = true; }
+    else lp.last = {ok: true};
+  } else { lp.streak = 0; lp.last = {ok: false, html: marked(r, L)}; }
+  renderCtl(); renderStage(); $('lp-in')?.focus();
+}
+
+function missedLines(r) {
+  const bad = new Set(), T = targets(); let last = T[0];
+  r.out.forEach(o => { if (o.ex) bad.add(P.lineOf[last]); else { if (o.s === 'miss') bad.add(P.lineOf[o.i]); last = o.i; } });
+  return activeLines().filter(k => bad.has(k));
+}
+
+function renderStage() {
+  const st = $('stage'), list = active();
+  if (S.mode === 'read') st.innerHTML = `<div class="txt">${list.map((i, k) => shown(i) + sep(list, k)).join('')}</div>`;
+  if (S.mode === 'fade') st.innerHTML = `<div class="txt">${list.map((i, k) =>
+    (P.w[i].body && rank(i) < S.level / 100 ? hidden(i, true) : shown(i)) + sep(list, k)).join('')}</div>`;
+  if (S.mode === 'drill') drawDrill();
+  if (S.mode === 'recall') {
+    if (S.lp) { drawLines(); return; }
+    if (S.recall.res) { $('main').classList.remove('wide'); drawResult(); return; }
+    st.innerHTML = wrap(withHint(`<textarea id="recall-in" aria-label="Your recitation" placeholder="Write it from memory…" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>`));
+    $('recall-in').value = S.recall.text; queueHint();
+  }
+  if (!splitOn()) $('main').classList.remove('wide');
+}
+
+function drawDrill() {
+  const d = S.drill, list = active(), T = targets(), now = T[d.pos];
+  $('stage').innerHTML = `<div class="txt">${list.map((i, k) => {
+    let h;
+    if (!P.w[i].body) h = shown(i);
+    else if (d.marks[i]) h = shown(i, d.marks[i] === 'ok' ? '' : d.marks[i]);
+    else h = hidden(i, false, i === now ? 'cur' : '');
+    return h + sep(list, k);
+  }).join('')}</div>`;
+  const ds = $('dstat'); if (!ds) return;
+  if (d.done) {
+    const sec = Math.round((d.end - d.start) / 1000);
+    ds.innerHTML = `Done · ${drillScore()}% in ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} <button type="button" id="restart">Again</button>`;
+  } else ds.textContent = d.pos ? `${d.pos} / ${T.length}` : 'Type the first letter of each word';
+}
+
+function drillScore() {
+  const T = targets(); if (!T.length) return 0;
+  const pts = T.reduce((s, i) => s + (S.drill.marks[i] === 'ok' ? 1 : S.drill.marks[i] === 'slip' ? .5 : 0), 0);
+  return Math.round(pts / T.length * 100);
+}
+
+/* ---------- words in parts: "short-lived" is short + lived, so hyphens, dashes and slashes never have to be typed ---------- */
+const SEPR = /(?:\p{Pd}|[\/…]|\.{2,})+/gu;
+function segs(t) { // core (letters/digits) range and normal form of each part of token t
+  const out = []; let last = 0;
+  const add = (a, b) => { const [pre, core] = parts(t.slice(a, b)), n = norm(core); if (n) out.push({s: a + pre.length, e: a + pre.length + core.length, n}); };
+  for (const m of t.matchAll(SEPR)) { add(last, m.index); last = m.index + m[0].length; }
+  add(last, t.length);
+  return out;
+}
+const sg = i => P.w[i].sg ||= segs(P.w[i].t);
+function typedParts(text) {
+  const out = [];
+  for (const m of text.matchAll(/\S+/g)) for (const g of segs(m[0])) out.push({n: g.n, raw: m[0].slice(g.s, g.e), tok: m.index});
+  return out;
+}
+// the parts to be written for list L, plus lone dashes/symbols, hung on the word before (same line) or else the word after
+function model(L) {
+  const A = [], pre = {}, post = {}; let prevW = -1, held = [];
+  L.forEach((i, k) => {
+    if (sg(i).length) {
+      if (held.length) { pre[i] = held.join(' ') + ' '; held = []; }
+      sg(i).forEach((g, j, a) => A.push({w: i, k: j, last: j === a.length - 1, n: g.n}));
+      prevW = i;
+    } else if (prevW >= 0 && !held.length && L[k - 1] === i - 1 && !P.w[i - 1].br) post[prevW] = (post[prevW] || '') + ' ' + P.w[i].t;
+    else held.push(P.w[i].t);
+  });
+  if (held.length && prevW >= 0) post[prevW] = (post[prevW] || '') + ' ' + held.join(' ');
+  return {A, pre, post};
+}
+// the passage's own text for part a; a non-final part keeps its hyphen/dash when the next part follows (cont)
+function piece(M, a, cont) {
+  const t = P.w[a.w].t, g = sg(a.w), lead = a.k ? '' : M.pre[a.w] || '', s = a.k ? g[a.k].s : 0;
+  return a.last ? lead + t.slice(s) + (M.post[a.w] || '') : lead + t.slice(s, cont ? g[a.k + 1].s : g[a.k].e);
+}
+
+/* ---------- forgiving matches ---------- */
+function osa(a, b) {
+  const n = a.length, m = b.length, d = Array.from({length: n + 1}, (_, i) => [i]);
+  for (let j = 1; j <= m; j++) d[0][j] = j;
+  for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) {
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+  }
+  return d[n][m];
+}
+// how far off a typed word can be and still count as a typo of t (short words must keep their first letter)
+function near(w, t) {
+  const L = t.length, sorted = s => [...s].sort().join('');
+  if (Math.abs(w.length - L) > 3) return Infinity;
+  const d = osa(w, t);
+  if (L < 3) return d === 1 && w.length === L + 1 && w[0] === t[0] ? 1 : Infinity;
+  if (d > (L <= 4 ? 1 : L <= 8 ? 2 : 3)) return Infinity;
+  if (L <= 4 && w[0] !== t[0] && sorted(w) !== sorted(t)) return Infinity;
+  return d;
+}
+// sound-alikes: the usual steno slip (and the same word when spoken), in normal form (no apostrophes)
+const HOMO = new Map();
+('there their theyre|to too two|for four fore|your youre|whose whos|right write rite|know no|knew new|here hear|where wear ware|' +
+ 'whether weather|one won|by buy bye|see sea|son sun|through threw|whole hole|peace piece|past passed|principal principle|' +
+ 'allowed aloud|break brake|meet meat|week weak|wait weight|way weigh|which witch|would wood|our hour|eight ate|be bee|blue blew|' +
+ 'sent cent scent|dear deer|die dye|flower flour|hair hare|heal heel|him hymn|in inn|made maid|mail male|night knight|not knot|' +
+ 'pair pear|plain plane|rain reign rein|read red|road rode rowed|sale sail|seen scene|site sight cite|some sum|stair stare|' +
+ 'steal steel|tail tale|waste waist|aisle isle ill|morning mourning|lead led|role roll|so sew sow|bare bear|board bored|cell sell|' +
+ 'course coarse|council counsel|dew due|fair fare|feat feet|heard herd|higher hire|holy wholly|knows nose|lessen lesson|loan lone|' +
+ 'missed mist|none nun|oh owe|pale pail|pause paws|peak peek|pole poll|pray prey|real reel|root route|rose rows|seam seem|sole soul|' +
+ 'suite sweet|tide tied|vain vein vane|war wore|warn worn|wee we|yoke yolk|guessed guest|idle idol|mind mined|days daze|chord cord|' +
+ 'desert dessert|flea flee|foul fowl|ad add|band banned|cereal serial|stationary stationery|i eye aye|its its|wade weighed|bin been')
+  .split('|').forEach((g, k) => g.split(' ').forEach(w => HOMO.set(w, [...(HOMO.get(w) || []), k])));
+const homo = (a, b) => a !== b && HOMO.has(a) && HOMO.has(b) && HOMO.get(a).some(k => HOMO.get(b).includes(k));
+
+// line the typed parts B up against the passage parts A, left to right, the way a reader follows along.
+// R[j]: {y: [passage parts]} matched, {with: j-1} merged into the part before, {partial} still being typed, null wrong.
+// x: the passage part expected next.
+function align(A, B, open) {
+  const R = new Array(B.length).fill(null), n = A.length; let x = 0;
+  const eq = (j, y) => j < B.length && y < n && (B[j].n === A[y].n || homo(B[j].n, A[y].n));
+  const ok = (j, y) => eq(j, y) || (j < B.length && y < n && near(B[j].n, A[y].n) < Infinity);
+  for (let j = 0; j < B.length && x < n; j++) {
+    const b = B[j].n, lastTyped = j === B.length - 1;
+    if (eq(j, x)) { R[j] = {y: [x], fix: b !== A[x].n}; x++; continue; }
+    // "every day" for everyday, or "us" for U.S.: two typed parts make one passage part
+    if (j + 1 < B.length && b + B[j + 1].n === A[x].n) { R[j] = {y: [x]}; R[j + 1] = {with: j}; j++; x++; continue; }
+    // "everyday" for every day: one typed part makes several passage parts
+    let cat = A[x].n, z = x + 1;
+    while (z < n && z < x + 4 && cat.length < b.length) cat += A[z++].n;
+    if (z > x + 1 && cat === b) { R[j] = {y: Array.from({length: z - x}, (_, k) => x + k)}; x = z; continue; }
+    // a word still coming out (fingerspelling, or the first stroke of a multi-stroke word)
+    if (lastTyped && open && b.length < A[x].n.length && A[x].n.startsWith(b)) { R[j] = {partial: true}; continue; }
+    let y = near(b, A[x].n) < Infinity ? x : -1;
+    for (let d = 1; d <= 3 && y < 0; d++) if (eq(j, x + d)) y = x + d; // skipped a word or three
+    for (let d = 1; d <= 2 && y < 0; d++) if (near(b, A[x + d]?.n || '') < Infinity && ok(j + 1, x + d + 1)) y = x + d;
+    for (let z2 = x + 4; z2 < Math.min(n, x + 150) && y < 0; z2++) if (eq(j, z2) && eq(j + 1, z2 + 1)) y = z2; // jumped ahead
+    if (y >= 0) { R[j] = {y: [y], fix: b !== A[y].n}; x = y + 1; continue; }
+    // a wrong word: it replaced the expected one if the next word lines up after it; otherwise it was extra
+    if (j + 1 < B.length && ok(j + 1, x + 1) && !ok(j + 1, x)) x++;
+  }
+  return {R, x};
+}
+/* ---------- scoring: per passage word, matched part by part ---------- */
+const diff = () => diffWords(targets(), S.recall.text);
+function diffWords(T, text) {
+  const A = [], B = typedParts(text);
+  T.forEach(i => sg(i).forEach((g, k, a) => A.push({i, n: g.n, last: k === a.length - 1})));
+  const n = A.length, m = B.length, W = m + 1, dp = new Uint16Array((n + 1) * W);
+  for (let x = n - 1; x >= 0; x--) for (let y = m - 1; y >= 0; y--)
+    dp[x * W + y] = A[x].n === B[y].n ? dp[(x + 1) * W + y + 1] + 1 : Math.max(dp[(x + 1) * W + y], dp[x * W + y + 1]);
+  const out = []; let x = 0, y = 0, good = true;
+  const fin = () => { if (A[x].last) { out.push({i: A[x].i, s: good ? 'ok' : 'miss'}); good = true; } x++; };
+  while (x < n || y < m) {
+    if (x < n && y < m && A[x].n === B[y].n) { y++; fin(); }
+    else if (x < n && (y >= m || dp[(x + 1) * W + y] >= dp[x * W + y + 1])) { good = false; fin(); }
+    else { out.push({ex: B[y].raw}); y++; }
+  }
+  return {out, ok: out.filter(o => o.s === 'ok').length, n: T.length};
+}
+
+/* ---------- typing on a keyboard: fix each word in place as it's finished ---------- */
+// the token ending at `end` becomes the passage's exact text; a word cut by a hyphen or dash glues on to the next part
+function autofix(ta, L, end) {
+  const v = ta.value; if (/\S/.test(v[end] || '')) return;
+  const m = v.slice(0, end).match(/\S+$/); if (!m) return;
+  const s0 = end - m[0].length, M = model(L), B = typedParts(v.slice(0, end)), al = align(M.A, B, false);
+  const mine = B.map((_, j) => j).filter(j => B[j].tok === s0);
+  if (!mine.length || mine.some(j => !al.R[j] || !al.R[j].y)) return;
+  const ys = mine.flatMap(j => al.R[j].y);
+  let rep = '';
+  ys.forEach((y, k) => {
+    const a = M.A[y], p = k ? M.A[ys[k - 1]] : null;
+    if (p) rep += !p.last && y === ys[k - 1] + 1 ? '' : ' ';
+    rep += piece(M, a, true);
+  });
+  const glue = !M.A[ys[ys.length - 1]].last && v[end] === ' ', e2 = glue ? end + 1 : end;
+  if (rep === v.slice(s0, e2)) return;
+  const after = v.length - ta.selectionEnd;
+  if (document.activeElement === ta) { ta.setSelectionRange(s0, e2); document.execCommand('insertText', false, rep); }
+  if (ta.value.slice(s0, s0 + rep.length) !== rep || ta.value.length !== v.length - (e2 - s0) + rep.length) {
+    ta.value = v.slice(0, s0) + rep + v.slice(e2); ta.dispatchEvent(new Event('input', {bubbles: true}));
+  }
+  const c = ta.value.length - after; ta.setSelectionRange(c, c);
+}
+const fixTargets = ta => ta.id === 'lp-in' ? P.lines[S.lp.q[S.lp.k]] : active();
+const fixLast = ta => ta && autofix(ta, fixTargets(ta), ta.value.trimEnd().length);
+
+/* ---------- chord reference: Plover's default dictionary, loaded as a module from jsDelivr ---------- */
+const PLOVER = 'https://cdn.jsdelivr.net/npm/gitbook-plugin-steno@0.0.6/main.json/+esm';
+let DICT = null, dictState = 'idle', OUT = new Map(), hintRaf = 0;
+async function dictBoot() {
+  if (dictState !== 'idle' && dictState !== 'failed') return;
+  dictState = 'loading'; drawHint();
+  try {
+    const d = (await import(PLOVER)).default, inv = new Map();
+    for (const k in d) { const v = d[k]; if (typeof v !== 'string') continue; const l = inv.get(v); l ? l.push(k) : inv.set(v, [k]); }
+    DICT = {inv}; OUT.clear(); dictState = 'ready';
+  } catch (e) { dictState = 'failed'; }
+  drawHint();
+}
+
+/* picking an outline: fewest strokes, then fewest keys; number-bar outlines and ones missing the word's first sound rank lower */
+const ORDER = ['#', 'S-', 'T-', 'K-', 'P-', 'W-', 'H-', 'R-', 'A-', 'O-', '*', '-E', '-U', '-F', '-R', '-P', '-B', '-L', '-G', '-T', '-S', '-D', '-Z'];
+const NUM = {1: 'S-', 2: 'T-', 3: 'P-', 4: 'H-', 5: 'A-', 0: 'O-', 6: '-F', 7: '-P', 8: '-L', 9: '-T'};
+function keys(stroke) {
+  const on = new Set(); let p = 0;
+  for (const c of stroke) {
+    if (c === '-') { p = Math.max(p, 11); continue; }
+    if (NUM[c]) { on.add('#'); on.add(NUM[c]); p = ORDER.indexOf(NUM[c]) + 1; continue; }
+    const i = ORDER.findIndex((k, j) => j >= p && k.replace('-', '') === c);
+    if (i < 0) return null;
+    on.add(ORDER[i]); p = i + 1;
+  }
+  return on.size ? on : null;
+}
+const INIT = {b: ['PW'], c: ['K', 'S'], d: ['TK'], f: ['TP'], g: ['TKPW', 'SKWR'], h: ['H'], j: ['SKWR'], k: ['K', 'TPH'], l: ['HR'], m: ['PH'], n: ['TPH'],
+  p: ['P'], q: ['KW'], r: ['R'], s: ['S'], t: ['T'], v: ['SR'], w: ['W'], x: ['KP'], y: ['KWR'], z: ['S']};
+function cost(o, word) {
+  const st = o.split('/'), ks = st.map(keys);
+  if (ks.some(k => !k)) return Infinity;
+  let c = st.length * 100 + ks.reduce((s, k) => s + k.size, 0) + (o.match(/\*/g) || []).length * 3;
+  if (/[#\d]/.test(o)) c += 40;
+  const need = INIT[fold(word)[0]], vowel = ['A-', 'O-', '-E', '-U'].some(k => ks[0].has(k)); // a vowel-less brief may skip the first letter (-T for the)
+  if (need && (word.length > 3 || vowel) && !need.some(ch => [...ch].every(l => ks[0].has(l + '-')))) c += 8;
+  return c;
+}
+const rankO = (list, w) => [...new Set(list)].map(o => [o, cost(o, w)]).filter(x => x[1] < Infinity).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+const SUFS = ['ations', 'ation', 'ments', 'ment', 'ness', 'less', 'ful', 'able', 'ings', 'ing', 'ers', 'est', 'er', 'ed', 'es', 'ly', 's', 'd', 'y'];
+const PRES = ['un', 're', 'dis', 'pre', 'non', 'over', 'under', 'mis', 'out', 'in'];
+function outlines(word) {
+  if (!DICT) return {o: []};
+  if (OUT.has(word)) return OUT.get(word);
+  const I = DICT.inv, lo = word.toLowerCase(), best = w => rankO(I.get(w) || [], w)[0];
+  let r = {o: rankO([...(I.get(word) || []), ...(word !== lo ? I.get(lo) || [] : [])], lo).slice(0, 3)};
+  if (!r.o.length) for (const suf of SUFS) { // e.g. considerations = consideration + {^s}
+    if (!lo.endsWith(suf) || lo.length < suf.length + 3) continue;
+    const b = lo.slice(0, -suf.length), sx = best('{^' + suf + '}'); if (!sx) continue;
+    const root = [b, b + 'e', b.replace(/(.)\1$/, '$1'), b.replace(/i$/, 'y')].map(best).find(Boolean);
+    if (root) { r = {o: [root + '/' + sx], made: true}; break; }
+  }
+  if (!r.o.length) for (const pre of PRES) {
+    if (!lo.startsWith(pre) || lo.length < pre.length + 3) continue;
+    const px = best('{' + pre + '^}'), ro = best(lo.slice(pre.length));
+    if (px && ro) { r = {o: [px + '/' + ro], made: true}; break; }
+  }
+  if (!r.o.length) {
+    const fs = [...fold(lo)].map(c => best('{>}{&' + c + '}') || best('{&' + c + '}'));
+    if (fs.length && fs.every(Boolean)) r = {o: [fs.join('/')], spelled: true};
+  }
+  OUT.set(word, r); return r;
+}
+const partWord = a => { const g = sg(a.w)[a.k]; return P.w[a.w].t.slice(g.s, g.e); };
+const wordChord = i => sg(i).map(g => outlines(P.w[i].t.slice(g.s, g.e)).o[0] || '?').join(' ');
+
+// the steno keyboard with this stroke's keys pressed
+const SD = [['#', 1, 1, 11], ['S-', 2, 1, 1, 2], ['T-', 2, 2], ['P-', 2, 3], ['H-', 2, 4], ['*', 2, 5, 1, 2], ['-F', 2, 6], ['-P', 2, 7], ['-L', 2, 8], ['-T', 2, 9], ['-D', 2, 10],
+  ['K-', 3, 2], ['W-', 3, 3], ['R-', 3, 4], ['-R', 3, 6], ['-B', 3, 7], ['-G', 3, 8], ['-S', 3, 9], ['-Z', 3, 10], ['A-', 4, 3], ['O-', 4, 4], ['-E', 4, 6], ['-U', 4, 7]];
+function diagram(stroke) {
+  const on = keys(stroke) || new Set();
+  return `<figure class="sd"><div class="kb" aria-hidden="true">${SD.map(([k, r, c, cs = 1, rs = 1]) =>
+    `<i style="grid-area:${r}/${c}/span ${rs}/span ${cs}"${on.has(k) ? ' class="on"' : ''}>${k.replace('-', '')}</i>`).join('')}</div></figure>`;
+}
+
+// where the writer is: line what's before the cursor up with the passage; a = the passage part to write next
+function cursorAt() {
+  const ta = $('lp-in') || $('recall-in'); if (!ta) return null;
+  const L = S.lp ? P.lines[S.lp.q[S.lp.k]] : active(), M = model(L), v = ta.value.slice(0, ta.selectionEnd);
+  const al = align(M.A, typedParts(v), !/\s$/.test(v));
+  return {a: M.A[al.x], prev: M.A[al.x - 1]};
+}
+// Show text: mark the word you're on and scroll it back into the comfortable middle when it nears an edge
+function follow() {
+  const ref = document.querySelector('.ref'); if (!ref) return;
+  const c = cursorAt(), w = (c?.a || c?.prev)?.w;
+  ref.querySelector('.at')?.classList.remove('at');
+  const el = w != null && ref.querySelector(`[data-i="${w}"]`); if (!el) return;
+  el.classList.add('at');
+  const r = ref.getBoundingClientRect(), e = el.getBoundingClientRect(), pad = r.height * .2;
+  if (e.top >= r.top + pad && e.bottom <= r.bottom - pad) return;
+  ref.scrollTo({top: ref.scrollTop + e.top - r.top - r.height * .35, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+}
+// the next word to write
+function drawHint() {
+  const h = $('hint'), ta = $('lp-in') || $('recall-in');
+  if (!h || !ta) return;
+  if (dictState !== 'ready') { h.innerHTML = `<span class="wait">${dictState === 'failed' ? "Couldn't load Plover's dictionary. Check your connection, then turn Chords off and on." : "Loading Plover's dictionary…"}</span>`; return; }
+  const a = cursorAt()?.a;
+  if (!a) { h.innerHTML = '<span class="wait">That was the last word.</span>'; return; }
+  const r = outlines(partWord(a)), o = r.o[0];
+  const html = !o ? '<span class="wait">No chord for the next word in Plover\'s dictionary.</span>'
+    : `<div class="sds">${o.split('/').map(diagram).join('')}</div>`;
+  if (h.dataset.k !== html) { h.innerHTML = html; h.dataset.k = html; }
+}
+const queueHint = () => { cancelAnimationFrame(hintRaf); hintRaf = requestAnimationFrame(() => { if (S.chords) drawHint(); if (splitOn()) follow(); }); };
+const chordBtn = () => `<button type="button" id="chords" aria-pressed="${!!S.chords}">Chords</button>`;
+const withHint = ta => S.chords ? `<div class="hw"><div id="hint" class="hint" aria-live="off"></div>${ta}</div>` : ta;
+
+function marked(r, L) {
+  const st = {}, exAfter = {}; let last = -1;
+  r.out.forEach(o => { if (o.ex) (exAfter[last] ||= []).push(o.ex); else { st[o.i] = o.s; last = o.i; } });
+  const exs = i => (exAfter[i] || []).map(x => ` <s class="ex">${esc(x)}</s>`).join('');
+  return exs(-1) + L.map((i, k) => shown(i, st[i] === 'miss' ? 'miss' : '') + exs(i) + sep(L, k)).join('');
+}
+
+function drawResult() {
+  const r = diff(), sc = r.n ? Math.round(r.ok / r.n * 100) : 0, m = S.recall.missed || [];
+  $('rscore').innerHTML = `<span class="score">${sc}%</span>${r.ok} of ${r.n} words`;
+  const offer = m.length
+    ? `<div class="offer"><h2>You got ${m.length} line${m.length === 1 ? '' : 's'} wrong</h2><p>Correct ${m.length === 1 ? 'it' : 'them'} by typing each line until you get it right several times in a row (one mistake resets the count), or just try the whole thing again.</p>${needSeg()}<div class="row"><button type="button" class="pri" id="lp-missed">Correct ${m.length === 1 ? 'it' : 'them'}</button><button type="button" id="again">Try again</button></div></div>`
+    : '';
+  $('stage').innerHTML = `<div class="txt">${marked(r, active())}</div>${offer}`;
+  if (S.chords && DICT) document.querySelectorAll('#stage .miss[data-i]').forEach(e => { e.title = wordChord(+e.dataset.i); });
+}
+
+function renderEd() {
+  const first = !S.passages.length;
+  $('main').innerHTML = `<form class="ed" id="ed-form">
+    <h1>${first ? 'What do you want to memorize?' : S.ed.id ? 'Edit passage' : 'New passage'}</h1>
+    ${first ? '<p>Paste a speech, poem or script. Blank lines split it into sections.</p>' : ''}
+    <input id="ed-title" placeholder="Title (optional)" autocomplete="off" aria-label="Title">
+    <textarea id="ed-text" placeholder="Paste the text here" aria-label="Text"></textarea>
+    <div class="acts">
+      ${S.ed.id ? '<button type="button" class="del" id="ed-del">Delete</button>' : ''}
+      ${first ? '' : '<button type="button" id="ed-cancel">Cancel</button>'}
+      <button type="submit" class="pri" id="ed-save">${first ? 'Start' : 'Save'}</button>
+    </div></form>`;
+  $('ed-title').value = S.ed.title; $('ed-text').value = S.ed.text; delArmed = false;
+}
+
+function record(m, s) {
+  const p = cur(); if (!p) return;
+  (p.attempts ||= []).push({d: Date.now(), m, s});
+  if (p.attempts.length > 60) p.attempts.splice(0, p.attempts.length - 60);
+  save();
+}
+
+function resetWork() { S.drill = freshDrill(); S.recall = {text: '', res: false}; S.lp = null; }
+
+/* ---------- drill input ---------- */
+function key(ch) {
+  const d = S.drill; if (d.done) return;
+  const T = targets(), i = T[d.pos]; if (i == null) return;
+  d.start ??= Date.now();
+  if (fold(ch) === fold([...P.w[i].body][0])) { d.marks[i] = d.miss ? 'slip' : 'ok'; advance(); }
+  else {
+    d.miss++;
+    if (d.miss >= 2) { d.marks[i] = 'err'; advance(); }
+    else { drawDrill(); document.querySelector('#stage .cur')?.classList.add('shake'); return; }
+  }
+  drawDrill();
+}
+function advance() {
+  const d = S.drill; d.miss = 0; d.pos++;
+  if (d.pos >= targets().length) { d.done = true; d.end = Date.now(); record('drill', drillScore()); }
+}
+
+/* ---------- events ---------- */
+function bind() {
+  $('pick').addEventListener('change', e => { S.cur = e.target.value; S.sel = []; resetWork(); save(); renderAll(); });
+  $('new').addEventListener('click', () => { S.ed = {id: null, title: '', text: ''}; renderAll(); $('ed-text').focus(); });
+  $('edit').addEventListener('click', () => { const p = cur(); if (p) { S.ed = {id: p.id, title: p.title, text: p.text}; renderAll(); } });
+  const M = $('main');
+  M.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    const h = e.target.closest('.h'); if (h && S.mode === 'fade' && !S.ed) h.classList.toggle('pk');
+    if (!b) return;
+    if (b.dataset.m) {
+      S.mode = b.dataset.m; renderTabs(); renderCtl(); renderStage();
+      if (S.mode === 'drill' && !S.drill.done) $('drill-in')?.focus({preventScroll: true});
+      if (S.mode === 'recall') ($('lp-in') || $('recall-in'))?.focus({preventScroll: true});
+    }
+    if (b.dataset.need) { S.need = +b.dataset.need; document.querySelectorAll('[data-need]').forEach(x => x.setAttribute('aria-pressed', x === b)); }
+    if (b.id === 'chords') {
+      S.chords = !S.chords; save(); const v = $('lp-in')?.value;
+      renderCtl(); renderStage(); if (v != null && $('lp-in')) $('lp-in').value = v;
+      if (S.chords) dictBoot(); queueHint(); ($('lp-in') || $('recall-in'))?.focus();
+    }
+    if (b.id === 'ref') { S.ref = !S.ref; const v = $('recall-in')?.value; renderCtl(); renderStage(); if (v != null && $('recall-in')) $('recall-in').value = v; queueHint(); ($('lp-in') || $('recall-in'))?.focus(); }
+    if (b.id === 'lp-missed') startLP(S.recall.missed || []);
+    if (b.id === 'lp-check') checkLine();
+    if (b.id === 'lp-quit') { S.lp = null; renderCtl(); renderStage(); }
+    if (b.id === 'to-recall') { S.lp = null; S.recall = {text: '', res: false}; renderCtl(); renderStage(); $('recall-in')?.focus(); }
+    if (b.id === 'restart') { S.drill = freshDrill(); drawDrill(); }
+    if (b.id === 'check') {
+      if (!S.recall.text.trim()) { $('recall-in')?.focus(); return; }
+      fixLast($('recall-in'));
+      const r = diff(); S.recall.res = true; S.recall.missed = missedLines(r); renderCtl(); renderStage();
+      record('recall', r.n ? Math.round(r.ok / r.n * 100) : 0);
+    }
+    if (b.id === 'again') { S.lp = null; S.recall = {text: '', res: false}; renderCtl(); renderStage(); $('recall-in')?.focus(); }
+    if (b.id === 'ed-cancel') { S.ed = null; renderAll(); }
+    if (b.id === 'ed-del') {
+      if (!delArmed) { delArmed = true; b.textContent = 'Click again to delete'; return; }
+      S.passages = S.passages.filter(p => p.id !== S.ed.id);
+      S.cur = S.passages[0]?.id || null; S.sel = []; resetWork();
+      S.ed = S.passages.length ? null : {id: null, title: '', text: ''}; save(); renderAll();
+    }
+  });
+  M.addEventListener('input', e => {
+    const t = e.target;
+    if (t.id === 'lvl') { S.level = +t.value; $('lvl-o').textContent = S.level + '% hidden'; renderStage(); }
+    if (t.id === 'drill-in') { const v = t.value; t.value = ''; for (const ch of v) if (/[\p{L}\p{N}]/u.test(ch)) key(ch); }
+    if ((t.id === 'recall-in' || t.id === 'lp-in') && (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph'))
+      autofix(t, fixTargets(t), t.selectionStart - 1);
+    // a stroke can arrive as one chunk (" lived" with Plover's space before): fix the word before each space in it
+    else if ((t.id === 'recall-in' || t.id === 'lp-in') && e.inputType === 'insertText' && /\s/.test(e.data || '')) {
+      const start = t.selectionStart - e.data.length; let shift = 0;
+      for (const m of e.data.matchAll(/\s+/g)) { const n0 = t.value.length; autofix(t, fixTargets(t), start + m.index + shift); shift += t.value.length - n0; }
+    }
+    if (t.id === 'recall-in' || t.id === 'lp-in') queueHint();
+    if (t.id === 'recall-in') S.recall.text = t.value;
+    if (t.id === 'ed-title' && S.ed) S.ed.title = t.value;
+    if (t.id === 'ed-text' && S.ed) S.ed.text = t.value;
+  });
+  M.addEventListener('change', e => {
+    if (e.target.id === 'sec') { S.sel = e.target.value === '' ? [] : [+e.target.value]; resetWork(); renderCtl(); renderStage(); }
+  });
+  M.addEventListener('submit', e => {
+    e.preventDefault();
+    const text = $('ed-text').value.trim(), title = $('ed-title').value.trim() || text.split(/\s+/).slice(0, 5).join(' ');
+    if (!text) { $('ed-text').focus(); return; }
+    if (S.ed.id) { const p = S.passages.find(x => x.id === S.ed.id); if (p.text !== text) p.attempts = []; p.title = title; p.text = text; S.cur = p.id; }
+    else { const id = 'p' + Date.now().toString(36); S.passages.push({id, title, text, attempts: []}); S.cur = id; S.mode = 'read'; }
+    S.sel = []; S.ed = null; resetWork(); save(); renderAll();
+  });
+  for (const ev of ['keyup', 'click']) M.addEventListener(ev, e => { if (e.target.id === 'recall-in' || e.target.id === 'lp-in') queueHint(); });
+  M.addEventListener('keydown', e => {
+    if (e.target.id === 'lp-in' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); checkLine(); }
+    if (e.target.id === 'recall-in' && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $('check')?.click(); }
+  });
+  document.addEventListener('keydown', e => {
+    if (S.ed || S.mode !== 'drill' || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.target.closest?.('input,textarea,select')) return;
+    if (e.key.length === 1 && /[\p{L}\p{N}]/u.test(e.key)) { e.preventDefault(); key(e.key); }
+  });
+}
+
+function start(d) {
+  S = d && d.passages ? d : init();
+  if (S.passages.length && !S.passages.find(p => p.id === S.cur)) S.cur = S.passages[0].id;
+  S.need ||= 3; S.lp ??= null; S.ref ??= false; S.chords ??= false; if (S.mode === 'lines') S.mode = 'recall';
+  window.claude?.hot?.snapshot?.(() => S);
+  bind(); renderAll();
+  if (S.chords) dictBoot();
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
